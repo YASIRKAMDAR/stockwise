@@ -25,6 +25,8 @@ import type { VoiceProvider } from '../voice/provider.ts';
 import { lookupItem, readBill, readDocument } from '../services/assist.ts';
 import { inbox, listMessages, noteDelivery, noteOrderSent, noteRequest, postMessage } from '../services/messages.ts';
 
+import { registerPasskeyRoutes } from './passkeys.ts';
+
 interface Deps { db: Db; cfg: Config; provider: VoiceProvider | null }
 
 const idem = (req: FastifyRequest) => requireKey(req.headers['idempotency-key'] as string | undefined);
@@ -36,6 +38,8 @@ const iso = (v?: string) => (v ? parse(z.string().datetime({ offset: true }), v)
 export async function registerRoutes(app: FastifyInstance, { db, cfg, provider }: Deps) {
   const cookieOpts = (maxAge: number) => ({ path: '/', httpOnly: true, sameSite: 'strict' as const, secure: cfg.NODE_ENV === 'production', signed: true, maxAge });
   const authLimit = { config: { rateLimit: { max: cfg.AUTH_RATE_LIMIT_PER_MIN, timeWindow: '1 minute' } } };
+
+  registerPasskeyRoutes(app, db, cfg);
 
   // ---------------- Auth ----------------
   app.post('/auth/staff-login', authLimit, async (req, reply) => {
