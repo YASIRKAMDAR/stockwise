@@ -36,7 +36,7 @@ export function registerPasskeyRoutes(app: FastifyInstance, db: Db, cfg: Config)
     checkOrigin(req);
     const actor = requireActor(req);
     if (actor.deviceId) throw err('FORBIDDEN', 'Shared hotel devices must use individual sign-in');
-    const s = await db.query("SELECT 1 FROM sessions WHERE id=$1 AND revoked_at IS NULL AND expires_at>now() AND created_at>now()-interval '5 minutes'", [actor.sessionId]);
+    const s = await db.query("SELECT 1 FROM sessions WHERE id=$1 AND revoked_at IS NULL AND expires_at>now() AND passkey_credential_id IS NULL AND created_at>now()-interval '5 minutes'", [actor.sessionId]);
     if (!s.rowCount) throw err('FORBIDDEN', 'Sign in again before managing passkeys');
     const user = (await db.query('SELECT * FROM users WHERE id=$1 AND active', [actor.userId])).rows[0];
     const hash = actor.authMethod === 'PIN' ? user?.pin_hash : user?.password_hash;
@@ -45,8 +45,7 @@ export function registerPasskeyRoutes(app: FastifyInstance, db: Db, cfg: Config)
   }
   app.post('/auth/passkeys/register/options', limit, async (req) => {
     const { actor } = await eligibleRegistration(req);
-    const b = parse(z.object({ personalDevice: z.literal(true) }), req.body);
-    void b;
+    parse(z.object({ personalDevice: z.literal(true) }), req.body);
     const existing = await db.query('SELECT credential_id FROM passkey_credentials WHERE user_id=$1', [actor.userId]);
     const options = await generateRegistrationOptions({
       rpName: 'Stockwise', rpID, userID: new TextEncoder().encode(actor.userId),
@@ -92,14 +91,17 @@ export function registerPasskeyRoutes(app: FastifyInstance, db: Db, cfg: Config)
       if (!membership.rowCount && !(c.auth_method === 'PASSWORD' && c.org_role === 'OWNER')) throw fail();
       await tx.query('UPDATE passkey_credentials SET counter=$2 WHERE credential_id=$1', [c.credential_id,result.authenticationInfo.newCounter]);
       await tx.query("INSERT INTO audit_events(organization_id,actor_user_id,action,entity_type,entity_id,details) VALUES ($1,$2,'LOGIN_PASSKEY','user',$2,'{}')", [c.organization_id,c.user_id]);
-      return createSession(tx,cfg,c.user_id,c.auth_method,null,membership.rows[0]?.hotel_id ?? null);
+      return createSession(tx,cfg,c.user_id,c.auth_method,null,membership.rows[0]?.hotel_id ?? null,c.credential_id);
     });
     reply.setCookie(SESSION_COOKIE,session.token,{path:'/',httpOnly:true,sameSite:'strict',secure:cfg.NODE_ENV==='production',signed:true,maxAge:session.maxAgeSeconds});
     return { ok:true };
   });
   app.post('/auth/passkeys/revoke-all', limit, async (req) => {
     const { actor } = await eligibleRegistration(req);
-    await db.query('DELETE FROM passkey_credentials WHERE user_id=$1',[actor.userId]);
+    await withTx(db, async tx => {
+      await tx.query('DELETE FROM passkey_credentials WHERE user_id=$1',[actor.userId]);
+      await tx.query('UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND passkey_credential_id IS NOT NULL AND revoked_at IS NULL',[actor.userId]);
+    });
     return { ok:true };
   });
 }
