@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { hash as argonHash, verify as argonVerify } from '@node-rs/argon2';
 import type { Config } from '../config.ts';
-import type { Db } from '../db/pool.ts';
+import type { Db, Tx } from '../db/pool.ts';
 import { withTx } from '../db/pool.ts';
 import { err } from '../errors.ts';
 import type { Actor } from '../services/actor.ts';
@@ -22,12 +22,12 @@ async function audit(db: Db, orgId: string | null, userId: string | null, action
   await db.query(`INSERT INTO audit_events (organization_id, actor_user_id, action, entity_type, entity_id, details) VALUES ($1,$2,$3,'user',$2,$4)`, [orgId, userId, action, JSON.stringify(details)]);
 }
 
-async function createSession(db: Db, cfg: Config, userId: string, method: 'PIN' | 'PASSWORD', deviceId: string | null, hotelId: string | null) {
+export async function createSession(db: Db | Tx, cfg: Config, userId: string, method: 'PIN' | 'PASSWORD', deviceId: string | null, hotelId: string | null, passkeyId: string | null = null) {
   const token = randomBytes(32).toString('base64url');
   const ttlH = method === 'PIN' ? cfg.SESSION_TTL_HOURS_PIN : cfg.SESSION_TTL_HOURS_PASSWORD;
   await db.query(
-    `INSERT INTO sessions (token_hash, user_id, device_id, active_hotel_id, auth_method, expires_at) VALUES ($1,$2,$3,$4,$5, now() + ($6 || ' hours')::interval)`,
-    [sha256(cfg.SESSION_SECRET + token), userId, deviceId, hotelId, method, String(ttlH)],
+    `INSERT INTO sessions (token_hash, user_id, device_id, active_hotel_id, auth_method, expires_at, passkey_credential_id) VALUES ($1,$2,$3,$4,$5, now() + ($6 || ' hours')::interval,$7)`,
+    [sha256(cfg.SESSION_SECRET + token), userId, deviceId, hotelId, method, String(ttlH), passkeyId],
   );
   return { token, maxAgeSeconds: ttlH * 3600 };
 }
@@ -164,4 +164,5 @@ export async function revokeDevice(db: Db, actor: Actor, deviceId: string) {
 
 export async function revokeUserSessions(db: Db, userId: string) {
   await db.query('UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [userId]);
+  await db.query('DELETE FROM passkey_credentials WHERE user_id = $1', [userId]);
 }
