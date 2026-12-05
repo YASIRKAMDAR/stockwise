@@ -16,3 +16,5 @@ CREATE TABLE IF NOT EXISTS passkey_challenges (
   expires_at timestamptz NOT NULL
 );
 CREATE INDEX IF NOT EXISTS passkey_challenges_expiry_idx ON passkey_challenges(expires_at);
+
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS passkey_credential_id text;
