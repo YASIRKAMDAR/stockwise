@@ -93,6 +93,7 @@ class ScreensTest {
     @Test fun m08_menu() { shot("m08-menu", state(), drawer = true) }
     @Test fun m09_stock() { val s = state(); s.tab = Tab.STOCK; shot("m09-stock", s) }
     @Test fun m10_gujarati() { val s = state(); s.lang = "gu"; shot("m10-today-gujarati", s) }
+    @Test fun m12_locked() { val s = state(); s.locked = true; shot("m12-locked", s) }
     @Test fun m11_intro() { val s = state(); s.showIntro = true; shot("m11-intro", s) }
 
     @Test fun m20_today_hotel_requests() { shot("m20-today-from-warehouse", state()) }

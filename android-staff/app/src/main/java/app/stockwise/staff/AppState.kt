@@ -30,6 +30,17 @@ class AppState(ctx: Context, apiBase: String = BuildConfig.API_BASE) {
     var lang by mutableStateOf(store.lang)
     val t get() = T(lang)
     var booting by mutableStateOf(true)
+    // App lock: signed in once with the code, the phone's fingerprint or screen lock opens the app after that.
+    var locked by mutableStateOf(false)
+    var lockOn by mutableStateOf(store.appLock)
+    /** Set by the Activity: whether this phone has a screen lock at all. */
+    var lockAvailable = false
+    private var leftAt = 0L
+    fun unlock() { locked = false; leftAt = 0L }
+    fun setAppLock(on: Boolean) { store.appLock = on; lockOn = on }
+    /** The app went to the background / came back. Away for more than a minute locks it again. */
+    fun onLeave() { if (!locked) leftAt = android.os.SystemClock.elapsedRealtime() }
+    fun onReturn() { if (me != null && lockOn && lockAvailable && leftAt > 0 && android.os.SystemClock.elapsedRealtime() - leftAt > LOCK_AFTER_MS) locked = true }
     var me by mutableStateOf<Me?>(null)
     var tab by mutableStateOf(Tab.HOME)
     var flow by mutableStateOf<Flow?>(null)
@@ -62,11 +73,13 @@ class AppState(ctx: Context, apiBase: String = BuildConfig.API_BASE) {
 
     fun boot() = scope.launch {
         booting = true
+        locked = store.session != null && lockOn && lockAvailable
         if (store.session != null) {
             try { me = api.me(); lang = me!!.language.also { store.lang = it }; refresh(); if (!store.introSeen) showIntro = true }
             catch (e: ApiException) { if (e.status == 401) store.session = null }
             catch (e: OfflineException) { notice = Notice(t.savedOnPhone.substringBefore('.') + "…") }
         }
+        if (me == null) locked = false   // nobody is signed in: the sign-in screen is the lock
         booting = false
     }
 
@@ -81,7 +94,7 @@ class AppState(ctx: Context, apiBase: String = BuildConfig.API_BASE) {
         busy = false
     }
 
-    fun signOut() = scope.launch { api.logout(); me = null; flow = null; tab = Tab.HOME; answer = null; notice = null }
+    fun signOut() = scope.launch { api.logout(); me = null; locked = false; flow = null; tab = Tab.HOME; answer = null; notice = null }
 
     fun setLanguage(l: String) { lang = l; store.lang = l; scope.launch { runCatching { api.setLanguage(l) } } }
 
@@ -293,3 +306,6 @@ class AppState(ctx: Context, apiBase: String = BuildConfig.API_BASE) {
     fun sendOutbox() { OutboxWorker.kick(app); scope.launch { kotlinx.coroutines.delay(2500); outbox = store.outbox; refresh() } }
     fun discardPending(key: String) { store.dequeue(key); outbox = store.outbox }
 }
+
+/** How long the app may sit in the background before it asks for the fingerprint again. */
+const val LOCK_AFTER_MS = 60_000L

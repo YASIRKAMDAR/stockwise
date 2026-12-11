@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.History
@@ -66,14 +67,32 @@ interface Mic {
 }
 
 @Composable
-fun StaffApp(s: AppState, mic: Mic, drawerOpen: Boolean = false) {
+fun StaffApp(s: AppState, mic: Mic, drawerOpen: Boolean = false, lock: AppLock? = null) {
     StaffTheme {
         Surface(Modifier.fillMaxSize(), color = C.Linen) {
             when {
                 s.booting -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = C.Indigo) }
                 s.me == null -> LoginScreen(s)
-                else -> Shell(s, mic, drawerOpen)
+                s.locked -> LockScreen(s, lock)
+                else -> Shell(s, mic, drawerOpen, lock)
             }
+        }
+    }
+}
+
+/** Shown instead of the app until the phone confirms who is holding it. The check starts by itself. */
+@Composable
+fun LockScreen(s: AppState, lock: AppLock?) {
+    val t = s.t
+    val ask = { lock?.ask(t.lockedTitle, t.unlockHow) { ok -> if (ok) s.unlock() }; Unit }
+    LaunchedEffect(Unit) { ask() }
+    Box(Modifier.fillMaxSize().background(C.Ink).padding(20.dp), contentAlignment = Alignment.Center) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(C.Paper).padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(72.dp).clip(CircleShape).background(C.IndigoWash), contentAlignment = Alignment.Center) { Icon(Icons.Filled.Lock, null, tint = C.Indigo, modifier = Modifier.size(36.dp)) }
+            Text(t.lockedTitle, style = MaterialTheme.typography.headlineSmall)
+            Text(t.unlockHow, style = MaterialTheme.typography.bodyMedium, color = C.Ink2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            BigButton(t.unlock, { ask() })
+            Box(Modifier.clickable { s.signOut() }.padding(8.dp)) { Text(t.usePassword, color = C.Indigo, fontWeight = FontWeight.SemiBold) }
         }
     }
 }
@@ -115,7 +134,7 @@ fun LangRow(s: AppState) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Shell(s: AppState, mic: Mic, drawerOpen: Boolean = false) {
+fun Shell(s: AppState, mic: Mic, drawerOpen: Boolean = false, lock: AppLock? = null) {
     val t = s.t
     val drawer = rememberDrawerState(if (drawerOpen) DrawerValue.Open else DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -135,6 +154,9 @@ fun Shell(s: AppState, mic: Mic, drawerOpen: Boolean = false) {
             NavigationDrawerItem(label = { Text(t.voiceAttempts, style = MaterialTheme.typography.titleMedium) }, icon = { Icon(Icons.Filled.GraphicEq, null) }, selected = s.tab == Tab.ATTEMPTS && s.flow == null, onClick = { go(Tab.ATTEMPTS) }, modifier = Modifier.padding(horizontal = 8.dp), colors = NavigationDrawerItemDefaults.colors(selectedContainerColor = C.IndigoWash, selectedTextColor = C.Indigo, selectedIconColor = C.Indigo))
             HorizontalDivider(color = C.Line, modifier = Modifier.padding(vertical = 8.dp))
             Column(Modifier.padding(horizontal = 16.dp)) { Text(t.language, style = MaterialTheme.typography.bodyMedium); Spacer(Modifier.height(6.dp)); LangRow(s) }
+            // Only offered when the phone has a screen lock. Turning it off needs the fingerprint first.
+            if (lock?.available == true) NavigationDrawerItem(label = { Text(if (s.lockOn) t.appLockOn else t.appLockOff, style = MaterialTheme.typography.titleMedium) }, icon = { Icon(Icons.Filled.Lock, null) }, selected = false,
+                onClick = { if (s.lockOn) lock.ask(t.turnOffLock, t.unlockHow) { ok -> if (ok) s.setAppLock(false) } else s.setAppLock(true) }, modifier = Modifier.padding(horizontal = 8.dp))
             Spacer(Modifier.weight(1f))
             HorizontalDivider(color = C.Line)
             NavigationDrawerItem(label = { Text(t.signOut, color = C.Brick, style = MaterialTheme.typography.titleMedium) }, icon = { Icon(Icons.AutoMirrored.Filled.Logout, null, tint = C.Brick) }, selected = false,

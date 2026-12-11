@@ -58,6 +58,7 @@ class ScreensTest {
     }
 
     @Test fun s01_login() { val s = state(); s.me = null; shot("01-sign-in", s) }
+    @Test fun s21_locked() { val s = state(); s.locked = true; shot("21-locked", s) }
     @Test fun s02_home() = shot("02-home", state())
     @Test fun s03_menu() = shot("03-menu", state(), drawer = true)
     @Test fun s04_holding() {

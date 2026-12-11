@@ -23,6 +23,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var state: AppState
     private lateinit var listener: HoldListener
     private lateinit var speaker: Speaker
+    private lateinit var deviceLock: DeviceLock
     private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (::state.isInitialized) state.notice = Notice(if (ok) state.t.holdHint else state.t.micDenied)
     }
@@ -108,8 +109,19 @@ class MainActivity : ComponentActivity() {
         state = AppState(this)
         listener = HoldListener(this)
         speaker = Speaker(this)
+        deviceLock = DeviceLock(this)
+        state.lockAvailable = deviceLock.available
         state.boot()
-        setContent { ManagerApp(state, mic) }
+        setContent { ManagerApp(state, mic, lock = deviceLock) }
+    }
+
+    // Away for more than a minute: the fingerprint is asked for again.
+    override fun onStop() { super.onStop(); state.onLeave() }
+    override fun onStart() { super.onStart(); state.lockAvailable = deviceLock.available; state.onReturn() }
+    @Deprecated("Only used for the screen-lock check on Android 8 and 9")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        deviceLock.onResult(requestCode, resultCode)
     }
 
     override fun onResume() {
