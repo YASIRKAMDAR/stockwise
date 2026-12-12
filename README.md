@@ -52,6 +52,8 @@ npm run build       # production web bundle + api typecheck
 Tests need a reachable Postgres. Set `TEST_DATABASE_URL` if it isn't `postgresql://postgres@localhost:5432/stockwise_test`.
 
 ## Production on a VPS (Ubuntu 24.04, 2 vCPU / 2–4 GB)
+**Quick way:** point a domain at the server, then on the server run `curl -fsSLO https://raw.githubusercontent.com/YASIRKAMDAR/stockwise/main/infra/setup-server.sh && sudo bash setup-server.sh <domain>`, followed by `sudo bash /opt/stockwise/infra/create-owner.sh "Your Hotels"`. The script does steps 1–5 and 7 below and adds the hourly scheduler job. The manual steps:
+
 1. **Harden the host:** create a non-root sudo user, use SSH keys only, run `ufw allow OpenSSH && ufw allow 80,443/tcp && ufw enable`, and install `unattended-upgrades`.
 2. **Install Docker Engine + compose plugin** (docs.docker.com/engine/install/ubuntu).
 3. **Point DNS** (A/AAAA) for your domain at the VPS.

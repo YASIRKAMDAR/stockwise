@@ -1,0 +1,39 @@
+name: Server image (Docker)
+
+# Builds the same image the Indian server builds and starts the whole stack (HTTPS proxy, app, database),
+# so a change that would not start on the server fails here first.
+on:
+  push:
+    branches: [main]
+    paths: ['apps/**', 'packages/**', 'infra/**', 'Dockerfile', 'package*.json', '.env.example', '.github/workflows/server-image.yml']
+  workflow_dispatch:
+
+jobs:
+  stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Throwaway settings
+        run: |
+          sed -e "s|^STOCKWISE_DOMAIN=.*|STOCKWISE_DOMAIN=localhost|" -e "s|^APP_BASE_URL=.*|APP_BASE_URL=https://localhost|" \
+              -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 16)|" -e "s|^SESSION_SECRET=.*|SESSION_SECRET=$(openssl rand -hex 48)|" \
+              -e "s|^CRON_SECRET=.*|CRON_SECRET=ci-cron-secret|" -e "/^DATABASE_URL=/d" .env.example > .env
+      - name: Build and start
+        run: cd infra && docker compose --env-file ../.env up -d --build
+      - name: Answers over HTTPS
+        run: |
+          for i in $(seq 1 30); do curl -fsSk https://localhost/health/ready && exit 0; sleep 4; done
+          cd infra && docker compose --env-file ../.env ps && docker compose --env-file ../.env logs --tail 80
+          exit 1
+      - name: First owner can be created and can sign in
+        run: |
+          cd infra
+          BOOTSTRAP_OWNER_PASSWORD=ci-owner-password-1 docker compose --env-file ../.env exec -T -e BACKUP_PASSPHRASE= -e BOOTSTRAP_OWNER_PASSWORD api \
+            node --import tsx apps/api/src/db/bootstrap.ts --org "CI Hotels" --owner-code OWNER --owner-name "Owner"
+          code=$(curl -sk -o /tmp/login.json -w '%{http_code}' -H 'content-type: application/json' -d '{"code":"OWNER","password":"ci-owner-password-1"}' https://localhost/api/v1/auth/login)
+          echo "login: $code"; test "$code" = 200
+      - name: Scheduler job is accepted
+        run: test "$(curl -sk -o /dev/null -w '%{http_code}' -X POST -H 'Authorization: Bearer ci-cron-secret' https://localhost/api/v1/internal/run-schedules)" = 200
+      - name: The apps' install page is served
+        run: curl -fsSk https://localhost/android | grep -q "Stockwise Manager"

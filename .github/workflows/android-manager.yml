@@ -9,6 +9,9 @@ on:
 permissions:
   contents: write
 
+env:
+  STOCKWISE_API_BASE: ${{ vars.STOCKWISE_API_BASE }}
+
 jobs:
   build:
     runs-on: ubuntu-latest

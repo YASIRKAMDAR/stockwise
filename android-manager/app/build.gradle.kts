@@ -17,7 +17,8 @@ android {
         targetSdk = 34
         versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
         versionName = "1.0." + (System.getenv("VERSION_CODE") ?: "0")
-        buildConfigField("String", "API_BASE", "\"https://stockwise-ten-ivory.vercel.app/api/v1\"")
+        // Which server the app talks to. CI sets STOCKWISE_API_BASE (a repository variable) to move the apps to another server.
+        buildConfigField("String", "API_BASE", "\"" + (System.getenv("STOCKWISE_API_BASE") ?: "").ifBlank { "https://stockwise-ten-ivory.vercel.app/api/v1" } + "\"")
     }
     signingConfigs {
         create("release") {
