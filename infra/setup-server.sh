@@ -69,7 +69,7 @@ cat > /usr/local/bin/stockwise-schedules <<'JOB'
 # Raises the requests hotels have scheduled. The secret stays in /opt/stockwise/.env.
 S=$(grep '^CRON_SECRET=' /opt/stockwise/.env | cut -d= -f2-)
 D=$(grep '^STOCKWISE_DOMAIN=' /opt/stockwise/.env | cut -d= -f2-)
-[ -n "$S" ] && curl -fsS -m 60 -X POST -H "Authorization: Bearer $S" "https://$D/api/v1/internal/run-schedules" >/dev/null
+[ -n "$S" ] && curl -fsS -m 60 -H "Authorization: Bearer $S" "https://$D/api/v1/internal/run-schedules" >/dev/null
 JOB
 chmod 700 /usr/local/bin/stockwise-schedules
 echo '7 * * * * root /usr/local/bin/stockwise-schedules' > /etc/cron.d/stockwise
