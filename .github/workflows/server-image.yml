@@ -31,9 +31,11 @@ jobs:
           cd infra
           BOOTSTRAP_OWNER_PASSWORD=ci-owner-password-1 docker compose --env-file ../.env exec -T -e BACKUP_PASSPHRASE= -e BOOTSTRAP_OWNER_PASSWORD api \
             node --import tsx apps/api/src/db/bootstrap.ts --org "CI Hotels" --owner-code OWNER --owner-name "Owner"
-          code=$(curl -sk -o /tmp/login.json -w '%{http_code}' -H 'content-type: application/json' -d '{"code":"OWNER","password":"ci-owner-password-1"}' https://localhost/api/v1/auth/login)
+          code=$(curl -sk -o /tmp/login.json -w '%{http_code}' -H 'content-type: application/json' -d '{"employeeCode":"OWNER","password":"ci-owner-password-1"}' https://localhost/api/v1/auth/login)
           echo "login: $code"; test "$code" = 200
       - name: Scheduler job is accepted
-        run: test "$(curl -sk -o /dev/null -w '%{http_code}' -X POST -H 'Authorization: Bearer ci-cron-secret' https://localhost/api/v1/internal/run-schedules)" = 200
+        run: |
+          code=$(curl -sk -o /dev/null -w '%{http_code}' -X POST -H 'Authorization: Bearer ci-cron-secret' https://localhost/api/v1/internal/run-schedules)
+          echo "scheduler: $code"; test "$code" = 200
       - name: The apps' install page is served
         run: curl -fsSk https://localhost/android | grep -q "Stockwise Manager"
