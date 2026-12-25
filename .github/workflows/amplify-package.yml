@@ -37,11 +37,11 @@ jobs:
           SEED_DEMO_ON_EMPTY: 'true'
         run: |
           (cd .amplify/compute/default && node index.js > /tmp/server.log 2>&1 &)
-          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3000/health/ready && break; sleep 2; done
-          curl -fsS http://127.0.0.1:3000/health/ready || { cat /tmp/server.log; exit 1; }
+          for i in $(seq 1 30); do curl -fsS http://localhost:3000/health/ready && break; sleep 2; done
+          curl -fsS http://localhost:3000/health/ready || { cat /tmp/server.log; exit 1; }
       - name: Sign in and run the hourly job
         run: |
-          code=$(curl -s -o /dev/null -w '%{http_code}' -H 'content-type: application/json' -H 'X-Requested-With: stockwise' -d '{"employeeCode":"OWNER","password":"demo-password-123"}' http://127.0.0.1:3000/api/v1/auth/login)
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H 'content-type: application/json' -H 'X-Requested-With: stockwise' -d '{"employeeCode":"OWNER","password":"demo-password-123"}' http://localhost:3000/api/v1/auth/login)
           echo "login: $code"; test "$code" = 200
-          code=$(curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer ci-cron-secret' http://127.0.0.1:3000/api/v1/internal/run-schedules)
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer ci-cron-secret' http://localhost:3000/api/v1/internal/run-schedules)
           echo "scheduler: $code"; test "$code" = 200
