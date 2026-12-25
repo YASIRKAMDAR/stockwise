@@ -5,3 +5,6 @@ dist
 backups/
 apps/web/dist
 .vercel
+amplify-dist
+.amplify
+.amplify.build

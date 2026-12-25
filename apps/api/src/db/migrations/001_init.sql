@@ -1,6 +1,8 @@
 -- Stockwise v1 schema. Derived from backend/schema.sql with additions needed for
 -- sessions, device enrollment, idempotency, voice proposals, settings and immutability.
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
+-- gen_random_uuid() is built into PostgreSQL 13+. pgcrypto is only asked for on older servers, and a managed
+-- database that does not allow it (AWS Amplify) must not fail the whole schema.
+DO $$ BEGIN CREATE EXTENSION IF NOT EXISTS pgcrypto; EXCEPTION WHEN OTHERS THEN RAISE NOTICE 'pgcrypto not enabled: %', SQLERRM; END $$;
 
 CREATE TABLE organizations (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

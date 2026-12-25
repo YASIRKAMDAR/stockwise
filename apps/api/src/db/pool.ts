@@ -11,6 +11,11 @@ export function createPool(url: string, max = 10): Db {
   return new pg.Pool({ connectionString: url, max, idleTimeoutMillis: 30_000 });
 }
 
+/** For databases that give a config object instead of a URL (AWS Amplify hands out short-lived passwords per connection). */
+export function createPoolFrom(config: pg.PoolConfig): Db {
+  return new pg.Pool({ idleTimeoutMillis: 30_000, ...config });
+}
+
 const RETRYABLE = new Set(['40P01', '40001']); // deadlock, serialization failure
 
 /** Runs fn inside BEGIN/COMMIT. Retries only on deadlock/serialization errors (bounded). */

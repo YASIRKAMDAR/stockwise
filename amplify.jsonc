@@ -1,0 +1,21 @@
+{
+  // AWS Amplify (the 2026 "Gen 3" service). Deploy with:  aws amplifygen3 deploy   (see docs/AMPLIFY.md)
+  "name": "stockwise",
+
+  "deploy": {
+    "install": "npm ci --include=dev",
+    // 1) bundle the API, 2) the adapter runs `npm run build` (the website) and packages both:
+    //    /api and /health go to the server, everything else is served from apps/web/dist.
+    "build": "node scripts/build-amplify.mjs && npx adapter-nodejs build --entrypoint amplify-dist/server.mjs --route /api --route /health --static-dir apps/web/dist",
+    "output_directory": ".amplify"
+  },
+
+  // Gives the app its own PostgreSQL database in the same region. Stockwise creates its tables itself on first start.
+  "backend": {},
+
+  // The app is a single page: unknown paths open the app shell. /android is the phone install page.
+  "spa_fallback": "/index.html",
+  "routes": {
+    "/android": { "to": "/android.html", "status": 200 }
+  }
+}

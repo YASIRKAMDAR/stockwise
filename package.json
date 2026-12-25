@@ -21,6 +21,7 @@
     "node": "22.x"
   },
   "devDependencies": {
+    "@aws-amplifygen3/adapter-nodejs": "1.0.1",
     "@playwright/test": "^1.63.0"
   }
 }

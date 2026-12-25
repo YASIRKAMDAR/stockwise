@@ -42,7 +42,8 @@ export async function buildApp({ db, cfg, voice }: AppDeps) {
       level: cfg.LOG_LEVEL,
       redact: ['req.headers.cookie', 'req.headers.authorization', 'req.body.pin', 'req.body.password', 'req.body.deviceSecret'],
     },
-    trustProxy: cfg.TRUST_PROXY,
+    // With a hop count, trust the socket peer and the next hops-1 forwarded entries; the one after is the client.
+    trustProxy: cfg.TRUST_PROXY_HOPS ? ((_addr: string, hop: number) => hop < cfg.TRUST_PROXY_HOPS!) : cfg.TRUST_PROXY,
     genReqId: () => randomUUID(),
     bodyLimit: 256 * 1024,
   });

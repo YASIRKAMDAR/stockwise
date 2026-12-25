@@ -14,6 +14,7 @@
     "bootstrap": "tsx src/db/bootstrap.ts"
   },
   "dependencies": {
+    "@aws-amplifygen3/db-js": "1.0.0",
     "@fastify/cookie": "^11.0.1",
     "@fastify/multipart": "^9.0.1",
     "@fastify/rate-limit": "^10.1.1",

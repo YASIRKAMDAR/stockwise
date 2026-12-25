@@ -5,21 +5,26 @@ import pg from 'pg';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), 'migrations');
 
-export async function migrate(databaseUrl: string, log = console.log) {
-  const client = new pg.Client({ connectionString: databaseUrl });
+/** A migration carried inside a bundled build, where the .sql files are not on disk. */
+export interface MigrationFile { name: string; sql: string }
+
+/** `target` is a connection string, or a node-postgres config (for databases that hand out short-lived passwords). */
+export async function migrate(target: string | pg.ClientConfig, log: (m: string) => void = console.log, files?: MigrationFile[]) {
+  const client = new pg.Client(typeof target === 'string' ? { connectionString: target } : target);
+  const list: MigrationFile[] = files ?? readdirSync(dir).filter((f) => f.endsWith('.sql')).sort().map((f) => ({ name: f, sql: readFileSync(join(dir, f), 'utf8') }));
   await client.connect();
   try {
     await client.query('SELECT pg_advisory_lock(727001)');
     await client.query(`CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`);
     const done = new Set((await client.query('SELECT name FROM schema_migrations')).rows.map((r) => r.name));
-    for (const f of readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
-      if (done.has(f)) continue;
+    for (const m of [...list].sort((a, b) => a.name.localeCompare(b.name))) {
+      if (done.has(m.name)) continue;
       await client.query('BEGIN');
       try {
-        await client.query(readFileSync(join(dir, f), 'utf8'));
-        await client.query('INSERT INTO schema_migrations(name) VALUES ($1)', [f]);
+        await client.query(m.sql);
+        await client.query('INSERT INTO schema_migrations(name) VALUES ($1)', [m.name]);
         await client.query('COMMIT');
-        log(`applied ${f}`);
+        log(`applied ${m.name}`);
       } catch (e) {
         await client.query('ROLLBACK');
         throw e;

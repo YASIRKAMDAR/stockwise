@@ -1,0 +1,22 @@
+name: Hourly schedules
+
+# For deployments without their own timer (AWS Amplify): asks the server once an hour to raise the hotels'
+# scheduled warehouse requests. Does nothing until the two repository secrets are set.
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch:
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call the server
+        env:
+          URL: ${{ secrets.STOCKWISE_URL }}
+          TOKEN: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$TOKEN" ]; then echo "STOCKWISE_URL / CRON_SECRET not set: nothing to do."; exit 0; fi
+          curl -fsS -m 90 --retry 2 -H "Authorization: Bearer $TOKEN" "${URL%/}/api/v1/internal/run-schedules" >/dev/null
+          echo "done"

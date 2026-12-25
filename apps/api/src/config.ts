@@ -12,6 +12,8 @@ const Env = z.object({
   API_PORT: z.coerce.number().int().default(3000),
   API_HOST: z.string().default('0.0.0.0'),
   TRUST_PROXY: bool.default(false),
+  /** How many proxies sit in front (takes priority over TRUST_PROXY). The client address is read that many hops from the end of X-Forwarded-For, so a forged header cannot fake it. */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(1).max(10).optional(),
   SERVE_WEB_DIR: z.string().optional(),
   SESSION_TTL_HOURS_PIN: z.coerce.number().int().positive().default(12),
   SESSION_TTL_HOURS_PASSWORD: z.coerce.number().int().positive().default(12),
